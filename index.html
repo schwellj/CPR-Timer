@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CPR Code Timer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14202b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-512.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CPR Timer">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--bg:#eef2f5;--panel:#fff;--ink:#14202b;--mute:#5a6b7a;--line:#cfd8df;--act:#0f6b78;--actink:#fff;--warn:#b86e00;--bad:#c0262d;--ok:#1d7a46;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e161d;--panel:#18242e;--ink:#e8eef2;--mute:#8da0af;--line:#2b3b48;--act:#2aa3b3;--actink:#06141a;--warn:#f0a43a;--bad:#ff6b6b;--ok:#4cc380;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e161d;--panel:#18242e;--ink:#e8eef2;--mute:#8da0af;--line:#2b3b48;--act:#2aa3b3;--actink:#06141a;--warn:#f0a43a;--bad:#ff6b6b;--ok:#4cc380;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0) 12px calc(env(safe-area-inset-bottom,0px) + 16px);max-width:760px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 0}
+header h1{font-size:15px;margin:0;font-weight:700;color:var(--mute)}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:12px;min-height:48px;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+button:active{transform:scale(.98)}
+.small{min-height:36px;padding:6px 10px;font-size:14px}
+.clock{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:10px 14px}
+.tile.wide{grid-column:1/-1}
+.tile .lab{font-size:14px;color:var(--mute)}
+.tile .num{font-size:clamp(40px,13vw,72px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05;letter-spacing:-.02em}
+.tile.wide .num{font-size:clamp(48px,16vw,88px)}
+.tile .sub{font-size:14px;color:var(--mute)}
+.tile.warn{border-color:var(--warn)}.tile.warn .num{color:var(--warn)}
+.tile.bad{border-color:var(--bad);animation:pulse 1s steps(2) infinite}.tile.bad .num{color:var(--bad)}
+@keyframes pulse{50%{background:color-mix(in srgb,var(--bad) 18%,var(--panel))}}
+@media (prefers-reduced-motion:reduce){.tile.bad{animation:none}}
+.row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.row>*{flex:1}
+.start{background:var(--ok);color:#fff;border:0;font-size:22px;font-weight:800;min-height:64px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(3,1fr)}}
+.grid button{font-weight:700;min-height:62px}
+.grid .sub{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+.med{background:var(--act);color:var(--actink);border:0}.med .sub{color:inherit;opacity:.85}
+.shock{background:var(--warn);color:#14202b;border:0}.shock .sub{color:inherit}
+.rhy{border-width:2px}
+h2{font-size:15px;margin:18px 0 6px;color:var(--mute)}
+.counts{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:6px 0}
+.counts b{color:var(--ink);font-size:16px}
+#log{background:var(--panel);border:1px solid var(--line);border-radius:12px;max-height:340px;overflow-y:auto;margin:0;padding:0;list-style:none}
+#log li{display:flex;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line)}
+#log li:last-child{border:0}
+#log .t{font-variant-numeric:tabular-nums;font-weight:700;min-width:58px}
+#log .c{color:var(--mute);font-size:13px;min-width:70px;font-variant-numeric:tabular-nums}
+#log .e{flex:1}
+#log .empty{color:var(--mute);display:block}
+.note{font-size:12px;color:var(--mute);margin-top:18px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>CPR code timer</h1>
+  <div style="display:flex;gap:6px">
+    <button class="small" id="sound" aria-pressed="true">Sound on</button>
+    <button class="small" id="theme">Theme</button>
+  </div>
+</header>
+
+<div id="startRow" class="row"><button class="start" id="start">Start code</button></div>
+
+<main id="main" hidden>
+  <div class="clock">
+    <div class="tile wide"><div class="lab">Total code time</div><div class="num" id="total">00:00</div><div class="sub" id="started"></div></div>
+    <div class="tile" id="cycleTile"><div class="lab">Compression cycle (2:00)</div><div class="num" id="cycle">02:00</div><div class="sub" id="cycleSub">Cycle 1</div></div>
+    <div class="tile" id="epiTile"><div class="lab">Since last epi</div><div class="num" id="epi">--:--</div><div class="sub" id="epiSub">Not given</div></div>
+  </div>
+
+  <div class="row">
+    <button id="metro" aria-pressed="false">Metronome 110/min: off</button>
+    <button id="resetCycle">Restart 2:00 cycle</button>
+  </div>
+
+  <h2>Medications</h2>
+  <div class="grid">
+    <button class="med" data-log="Epinephrine 1 mg" data-kind="epi">Epinephrine<span class="sub">1 mg</span></button>
+    <button class="med" data-log="Amiodarone 300 mg" data-kind="amio">Amiodarone<span class="sub">300 mg</span></button>
+    <button class="med" data-log="Amiodarone 150 mg" data-kind="amio">Amiodarone<span class="sub">150 mg</span></button>
+    <button class="med" data-log="Lidocaine">Lidocaine</button>
+    <button class="med" data-log="Sodium bicarbonate">Bicarb</button>
+    <button class="med" data-log="Calcium">Calcium</button>
+    <button class="med" data-log="Magnesium">Magnesium</button>
+    <button class="med" data-log="Other medication" data-ask="Medication, dose, route">Other med<span class="sub">type it in</span></button>
+  </div>
+
+  <h2>Rhythm and shocks</h2>
+  <div class="grid">
+    <button class="shock" id="shock">Shock delivered<span class="sub" id="shockSub">Joules optional</span></button>
+    <button class="rhy" data-log="Rhythm check: VF/pVT" data-kind="rhythm">VF / pVT</button>
+    <button class="rhy" data-log="Rhythm check: PEA" data-kind="rhythm">PEA</button>
+    <button class="rhy" data-log="Rhythm check: Asystole" data-kind="rhythm">Asystole</button>
+    <button class="rhy" data-log="Rhythm check: pulse present (ROSC)" data-kind="rhythm">Pulse / ROSC</button>
+  </div>
+
+  <h2>Procedures and notes</h2>
+  <div class="grid">
+    <button data-log="IV/IO access established">IV / IO access</button>
+    <button data-log="Advanced airway placed">Airway placed</button>
+    <button data-log="Compressor switched">Switched compressor</button>
+    <button data-log="Note" data-ask="Note">Add note</button>
+  </div>
+
+  <div class="counts">
+    <span>Epi doses <b id="nEpi">0</b></span><span>Amiodarone <b id="nAmio">0</b></span><span>Shocks <b id="nShock">0</b></span>
+  </div>
+
+  <h2>Log</h2>
+  <ul id="log" aria-live="polite"></ul>
+  <div class="row">
+    <button class="small" id="undo">Undo last entry</button>
+    <button class="small" id="dlTxt">Download .txt</button>
+    <button class="small" id="dlCsv">Download .csv</button>
+    <button class="small" id="copy">Copy log</button>
+  </div>
+  <div class="row">
+    <button class="small" id="end">End code</button>
+    <button class="small" id="reset">Clear and new code</button>
+  </div>
+</main>
+
+<p class="note">Documentation aid only, not a medical device. Follow your current ACLS/BLS protocol and local policy; the timers are reminders, not instructions. Everything stays in this browser (saved locally); nothing is uploaded.</p>
+<div id="toast" role="status"></div>
+
+<script>
+(function(){
+'use strict';
+var KEY='cprTimerState.v1', CYCLE=120000, EPI_MIN=180000, EPI_MAX=300000;
+var $=function(id){return document.getElementById(id)};
+var S=blank(), soundOn=true, metroOn=false, metroTimer=null, audio=null, wake=null, alerted={};
+
+function blank(){return{start:null,end:null,cycleStart:null,cycleNo:1,lastEpi:null,log:[]}}
+function load(){try{var r=localStorage.getItem(KEY);if(r){S=Object.assign(blank(),JSON.parse(r))}}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function p2(n){return n<10?'0'+n:''+n}
+function fmt(ms){var neg=ms<0;ms=Math.abs(ms);var s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60);s%=60;return(neg?'-':'')+(h?h+':'+p2(m):p2(m))+':'+p2(s)}
+function clock(ts){var d=new Date(ts);return p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds())}
+function now(){return Date.now()}
+function elapsedAt(ts){return fmt(ts-S.start)}
+
+function toast(t){var el=$('toast');el.textContent=t;el.className='on';clearTimeout(toast.h);toast.h=setTimeout(function(){el.className=''},1600)}
+
+function beep(freq,dur,n){
+  if(!soundOn)return;
+  try{
+    audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+    if(audio.state==='suspended')audio.resume();
+    for(var i=0;i<(n||1);i++){
+      var o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*(dur+.08);
+      o.frequency.value=freq;o.connect(g);g.connect(audio.destination);
+      g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+      o.start(t);o.stop(t+dur+.02);
+    }
+  }catch(e){}
+  try{if(navigator.vibrate)navigator.vibrate(n>1?[200,100,200,100,200]:200)}catch(e){}
+}
+
+function addLog(label,kind){
+  if(!S.start)return;
+  var t=now();
+  S.log.push({t:t,label:label,kind:kind||''});
+  if(kind==='epi'){S.lastEpi=t;alerted.epi3=alerted.epi5=false}
+  if(kind==='rhythm'||kind==='shock'){restartCycle(true)}
+  save();render();toast('Logged: '+label);
+}
+function restartCycle(silent){
+  S.cycleStart=now();S.cycleNo++;alerted.cycle=false;
+  if(!silent){S.cycleNo--;}
+  save();
+}
+
+function count(kind){return S.log.filter(function(e){return e.kind===kind}).length}
+
+function renderLog(){
+  var ul=$('log');ul.innerHTML='';
+  if(!S.log.length){var li=document.createElement('li');li.innerHTML='<span class="empty">No events yet. Tap a button above to log it.</span>';ul.appendChild(li);return}
+  for(var i=S.log.length-1;i>=0;i--){
+    var e=S.log[i],li=document.createElement('li');
+    var a=document.createElement('span');a.className='t';a.textContent=elapsedAt(e.t);
+    var b=document.createElement('span');b.className='c';b.textContent=clock(e.t);
+    var c=document.createElement('span');c.className='e';c.textContent=e.label;
+    li.appendChild(a);li.appendChild(b);li.appendChild(c);ul.appendChild(li);
+  }
+}
+
+function render(){
+  var on=!!S.start;
+  $('startRow').hidden=on;$('main').hidden=!on;
+  if(!on)return;
+  $('started').textContent='Started '+clock(S.start)+(S.end?'  |  Ended '+clock(S.end):'');
+  $('nEpi').textContent=count('epi');$('nAmio').textContent=count('amio');$('nShock').textContent=count('shock');
+  $('end').textContent=S.end?'Resume code':'End code';
+  renderLog();
+}
+
+function tick(){
+  if(!S.start)return;
+  var t=S.end||now();
+  $('total').textContent=fmt(t-S.start);
+  // cycle
+  var left=CYCLE-(t-S.cycleStart),ct=$('cycleTile');
+  $('cycle').textContent=fmt(Math.max(left,left<0?left:0));
+  $('cycleSub').textContent=left<=0?'Rhythm check due':'Cycle '+S.cycleNo;
+  ct.className='tile'+(left<=0?' bad':left<=10000?' warn':'');
+  if(left<=0&&!alerted.cycle&&!S.end){alerted.cycle=true;beep(880,.25,3)}
+  else if(left<=10000&&left>0&&!alerted.pre&&!S.end){alerted.pre=true;beep(520,.15,1)}
+  if(left>10000)alerted.pre=false;
+  // epi
+  var et=$('epiTile');
+  if(S.lastEpi){
+    var since=t-S.lastEpi;
+    $('epi').textContent=fmt(since);
+    $('epiSub').textContent='Last given '+clock(S.lastEpi)+' (dose '+count('epi')+')';
+    et.className='tile'+(since>=EPI_MAX?' bad':since>=EPI_MIN?' warn':'');
+    if(since>=EPI_MAX&&!alerted.epi5&&!S.end){alerted.epi5=true;beep(660,.3,2)}
+    else if(since>=EPI_MIN&&!alerted.epi3&&!S.end){alerted.epi3=true;beep(700,.2,1)}
+  }else{$('epi').textContent='--:--';$('epiSub').textContent='Not given';et.className='tile'}
+}
+
+function startCode(){
+  S=blank();S.start=now();S.cycleStart=S.start;alerted={};
+  S.log.push({t:S.start,label:'Code started',kind:'start'});
+  save();render();tick();keepAwake();
+  beep(600,.12,1);
+}
+
+function keepAwake(){try{if(navigator.wakeLock){navigator.wakeLock.request('screen').then(function(l){wake=l}).catch(function(){})}}catch(e){}}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&S.start&&!S.end)keepAwake()});
+
+function logText(){
+  var head='CPR code log\nStarted: '+(S.start?new Date(S.start).toLocaleString():'-')+(S.end?'\nEnded: '+new Date(S.end).toLocaleString():'')+'\nEpi doses: '+count('epi')+'  Amiodarone: '+count('amio')+'  Shocks: '+count('shock')+'\n\nElapsed   Clock      Event\n';
+  return head+S.log.map(function(e){return (elapsedAt(e.t)+'        ').slice(0,10)+clock(e.t)+'   '+e.label}).join('\n')+'\n';
+}
+function csvText(){
+  var q=function(s){return '"'+String(s).replace(/"/g,'""')+'"'};
+  return 'elapsed,clock_time,iso_time,event\n'+S.log.map(function(e){return [elapsedAt(e.t),clock(e.t),new Date(e.t).toISOString(),q(e.label)].join(',')}).join('\n')+'\n';
+}
+function download(name,text,type){
+  var a=document.createElement('a'),u=URL.createObjectURL(new Blob([text],{type:type}));
+  a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},1000);
+}
+function fname(ext){var d=new Date(S.start||now());return 'cpr-log-'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'-'+p2(d.getHours())+p2(d.getMinutes())+'.'+ext}
+
+function setMetro(on){
+  metroOn=on;clearInterval(metroTimer);
+  $('metro').textContent='Metronome 110/min: '+(on?'on':'off');$('metro').setAttribute('aria-pressed',on);
+  if(on){var f=function(){var was=soundOn;soundOn=true;beep(1000,.04,1);soundOn=was};f();metroTimer=setInterval(function(){if(soundOn)f()},60000/110)}
+}
+
+// events
+$('start').onclick=startCode;
+$('resetCycle').onclick=function(){S.cycleStart=now();alerted.cycle=false;alerted.pre=false;S.log.push({t:now(),label:'2-min cycle restarted',kind:'cycle'});save();render();tick();toast('Cycle restarted')};
+$('shock').onclick=function(){var j=prompt('Energy in joules (optional)','');if(j===null)return;addLog('Shock delivered'+(j.trim()?' ('+j.trim()+' J)':'')+' #'+(count('shock')+1),'shock')};
+$('main').addEventListener('click',function(ev){
+  var b=ev.target.closest('button[data-log]');if(!b)return;
+  var label=b.getAttribute('data-log'),ask=b.getAttribute('data-ask');
+  if(ask){var v=prompt(ask,'');if(v===null||!v.trim())return;label=(label==='Note'?'Note: ':'Other med: ')+v.trim()}
+  else if(b.getAttribute('data-kind')==='epi'){label+=' (dose '+(count('epi')+1)+')'}
+  addLog(label,b.getAttribute('data-kind'));
+});
+$('undo').onclick=function(){var last=S.log[S.log.length-1];if(!last||last.kind==='start')return;S.log.pop();
+  var epis=S.log.filter(function(e){return e.kind==='epi'});S.lastEpi=epis.length?epis[epis.length-1].t:null;save();render();tick();toast('Removed: '+last.label)};
+$('dlTxt').onclick=function(){download(fname('txt'),logText(),'text/plain')};
+$('dlCsv').onclick=function(){download(fname('csv'),csvText(),'text/csv')};
+$('copy').onclick=function(){var t=logText();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Log copied')},function(){toast('Copy not available here; use download')})};
+$('end').onclick=function(){
+  if(S.end){S.log.push({t:now(),label:'Code resumed',kind:'note'});S.end=null;S.cycleStart=now();alerted={};keepAwake()}
+  else{if(!confirm('End the code? The clock will stop.'))return;S.end=now();S.log.push({t:S.end,label:'Code ended',kind:'end'});setMetro(false)}
+  save();render();tick();
+};
+$('reset').onclick=function(){
+  if(!confirm('Clear this code and the log? Download it first if you need it.'))return;
+  S=blank();alerted={};setMetro(false);save();render();
+};
+$('metro').onclick=function(){setMetro(!metroOn)};
+$('sound').onclick=function(){soundOn=!soundOn;this.textContent='Sound '+(soundOn?'on':'off');this.setAttribute('aria-pressed',soundOn)};
+$('theme').onclick=function(){var r=document.documentElement,dark=getComputedStyle(r).colorScheme==='dark';r.setAttribute('data-theme',dark?'light':'dark')};
+
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
+load();render();tick();setInterval(tick,250);
+if(S.start&&!S.end)keepAwake();
+})();
+</script>
+</body>
+</html>
