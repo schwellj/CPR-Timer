@@ -58,17 +58,47 @@ h2{font-size:15px;margin:18px 0 6px;color:var(--mute)}
 .note{font-size:12px;color:var(--mute);margin-top:18px}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.on{opacity:1}
+table, th, td{border: 3px solid black; border-collapse: collapse; font-weight: bold;}
 </style>
 </head>
 <body>
 <header>
   <h1>CPR code timer</h1>
   <div style="display:flex;gap:6px">
+    <button class="small" id="hsandtsbtn">Hs and Ts</button>
     <button class="small" id="sound" aria-pressed="true">Sound on</button>
     <button class="small" id="theme">Theme</button>
   </div>
 </header>
-
+<div id="hsandtsdiv" style="display:none;">
+    <table style="width:100%;">
+    <tr>
+        <th>Hs</th>
+        <th>Ts</th>
+    </tr>
+    <tr>
+        <td>
+            <ul>
+                <li>Hypovolemia</li>
+                <li>Hypoxia</li>
+                <li>[H+] Acidosis</li>
+                <li>Hyperkalemia / Hypokalemia</li>
+                <li>Hypoglycemia</li>
+                <li>Hypothermia</li>
+            </ul>
+        </td>
+        <td>
+            <ul>
+                <li>Tension pneumothorax</li>
+                <li>Tamponade (cardiac)</li>
+                <li>Toxins</li>
+                <li>Thrombosis (pulmonary / PE)</li>
+                <li>Thrombosis (coronary / MI)</li>
+            </ul>
+        </td>
+    </tr>
+    </table>
+  </div>
 <div id="startRow" class="row"><button class="start" id="start">Start code</button></div>
 
 <main id="main" hidden>
@@ -291,6 +321,12 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
 load();render();tick();setInterval(tick,250);
 if(S.start&&!S.end)keepAwake();
 })();
+
+document.getElementById("hsandtsbtn").addEventListener("click", () => {
+    const div = document.getElementById("hsandtsdiv");
+    div.style.display = div.style.display === "none" ? "block" : "none";
+  });
+
 </script>
 </body>
 </html>
